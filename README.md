@@ -24,6 +24,8 @@ AndroidRemoteGuard 使用 IPv4 网络为无人值守的 Android 设备提供远�
 
 取消系统锁屏密码后，可以在「受控端 布防」中选择「设置或关闭第二层 PIN 锁」，设置 6–12 位本地 PIN。每输入一位显示一个星号；输错会向服务端报警。已配对的电脑通过项目远控入口连接时可自动解锁。第二层锁用于限制本地界面操作，系统凭据提供的数据加密保护仍需单独考虑。[配置与配对步骤](docs/deployment.md#可选的第二层-pin-锁)
 
+如果停电时间较长，受控端可能耗尽电量并关机。可选的来电开机组件让兼容设备在恢复供电、电量达到 10% 后自行开机。已在设备代号 `sagit` 的 Android 9 指定固件上完成关机插墙充测试，确认 Tailscale 与布防心跳随之恢复。[适用范围、安装与恢复](AndroidGuardChargerBoot/)
+
 ## 受控端权限
 
 - **AndroidGuardApp** 以普通应用身份运行。布防时以约 10 Hz 采集加速度，优先使用唤醒型传感器并允许约 3 秒的硬件批处理，检测拿起或倾斜，30 秒内合并重复的移动提醒。撤防后停止采样。加速度计不可用时尝试系统的显著移动传感器。心跳、告警缓存和补传由应用完成。接收器上的 `android.permission.DUMP` 用于限制谁能向它发送指令。
@@ -36,6 +38,7 @@ AndroidRemoteGuard 使用 IPv4 网络为无人值守的 Android 设备提供远�
 |---|---|---|
 | 受控端应用 | [AndroidGuardApp](AndroidGuardApp/) | 布防开关、移动感应、心跳、断线补传与启动恢复 |
 | 受控端 root 模块 | [AndroidGuardModule](AndroidGuardModule/) | 监听实体电源及导航键、USB 线在位状态，并记录充电变化 |
+| 受控端来电开机（可选） | [AndroidGuardChargerBoot](AndroidGuardChargerBoot/) | 在已验证固件的关机充电环境中检测外部供电和电量，触发正常开机 |
 | 服务端 | [server](server/) | TLS 接收、SQLite 日志、本地管理页、系统通知与已读同步、通知端推送、远控 |
 | 服务端部署工具 | [tools/server](tools/server/) | 使用服务端生成的证书和配置配对受控端、安装模块 |
 | Windows 可选工具 | [tools/windows](tools/windows/) | 从额外的 Windows 电脑远控、访问管理页或构建 APK |

@@ -4,6 +4,8 @@
 /server/scrcpy/
 /server/*.app/
 /AndroidGuardApp/build/
+/AndroidGuardChargerBoot/build/
+*.img
 __pycache__/
 *.apk
 *.idsig

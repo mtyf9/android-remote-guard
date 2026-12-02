@@ -1,0 +1,6 @@
+service sagit-charge-start /sagit-charge-start
+    class charger
+    user root
+    group system graphics
+    seclabel u:r:healthd:s0
+    oneshot
