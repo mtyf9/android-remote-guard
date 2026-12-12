@@ -32,6 +32,6 @@ for name in ("cert.pem","token","device.json"):
     payload=(root/"server/data"/name).read_bytes()
     write_file(dest,payload,f"chown $(stat -c %u:%g {app}) {dest}.new")
 shell(f"mkdir -p {module}")
-for name,mode in (("module.prop","644"),("service.sh","755")):
+for name,mode in (("hardware.sh","644"),("acc-bypass.sh","644"),("service.sh","755"),("module.prop","644")):
     write_file(f"{module}/{name}",(root/"AndroidGuardModule"/name).read_bytes(),f"chmod {mode} {module}/{name}.new")
 print("设备配置和模块已写入。请在合适时重启受控端以启动模块。")

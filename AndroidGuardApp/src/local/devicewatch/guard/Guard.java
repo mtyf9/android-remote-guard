@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.hardware.*;
 import android.os.*;
+import android.provider.Settings;
 import android.util.Log;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
@@ -194,12 +195,30 @@ public class Guard extends Service {
             prefs.edit().remove("queue").commit();
         } catch(JSONException ex){Log.e("AndroidRemoteGuard","Previous queue could not be read",ex);}
     }
+    static int bootCount(Context context){
+        return Settings.Global.getInt(context.getContentResolver(),Settings.Global.BOOT_COUNT,-1);
+    }
+    String supplyMode(Intent battery,boolean powered){
+        if(battery==null)return "unknown";
+        if(!powered)return "battery";
+        int status=battery.getIntExtra(BatteryManager.EXTRA_STATUS,BatteryManager.BATTERY_STATUS_UNKNOWN);
+        if(status==BatteryManager.BATTERY_STATUS_CHARGING)return "charging";
+        // A full or thermally paused battery can also report NOT_CHARGING.
+        SharedPreferences prefs=getSharedPreferences("guard",0);
+        int boot=bootCount(this);
+        if(boot<0 || prefs.getInt("power_boot",-1)!=boot)return "unknown";
+        String hint=prefs.getString("power_hint","");
+        if("suspended".equals(hint))return "battery";
+        if(status==BatteryManager.BATTERY_STATUS_NOT_CHARGING && "bypass".equals(hint))return "bypass";
+        return "unknown";
+    }
     JSONObject message(String kind)throws JSONException{
         Intent b=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        boolean powered=b!=null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0;
         return new JSONObject().put("id",UUID.randomUUID().toString()).put("kind",kind)
                 .put("time",System.currentTimeMillis()/1000).put("armed",armed(this)).put("mode_protocol",1)
                 .put("battery",b==null?-1:b.getIntExtra("level",-1))
-                .put("powered",b!=null && b.getIntExtra("plugged",0)!=0);
+                .put("powered",powered).put("supply",supplyMode(b,powered));
     }
     void flush(){
         int start=lastStart;

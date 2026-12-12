@@ -16,6 +16,14 @@ try { & "$tools/aapt.exe" add base.apk classes.dex } finally { Pop-Location }
 & "$tools/zipalign.exe" -f 4 "$work/base.apk" "$work/aligned.apk"
 $key = $env:ANDROID_REMOTE_GUARD_KEYSTORE
 if (!$key) { $key = $env:DEVICEWATCH_KEYSTORE }
+$passFile = $env:ANDROID_REMOTE_GUARD_PASS_FILE
+if (!$passFile) { $passFile = $env:DEVICEWATCH_PASS_FILE }
+$privateKey = Join-Path $app '../private/signing/AndroidRemoteGuard.p12'
+if (!$key -and (Test-Path -LiteralPath $privateKey)) {
+    $key = $privateKey
+    $privatePass = Join-Path $app '../private/signing/signing.pass'
+    if (!$passFile -and (Test-Path -LiteralPath $privatePass)) { $passFile = $privatePass }
+}
 $oldKey = Join-Path $app '../android/build/devicewatch.p12'
 if (!$key -and (Test-Path -LiteralPath $oldKey)) { $key = $oldKey }
 if (!$key) { $key = Join-Path $build 'android-remote-guard.p12' }
@@ -23,8 +31,6 @@ if (!(Test-Path -LiteralPath $key)) {
     keytool -genkeypair -keystore $key -storetype PKCS12 -alias androidremoteguard -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=AndroidRemoteGuard'
 }
 $signArgs = @('sign','--ks',$key)
-$passFile = $env:ANDROID_REMOTE_GUARD_PASS_FILE
-if (!$passFile) { $passFile = $env:DEVICEWATCH_PASS_FILE }
 if ($passFile) { $signArgs += @('--ks-pass',("file:" + $passFile)) }
 & "$tools/apksigner.bat" @signArgs --out "$build/AndroidRemoteGuard.apk" "$work/aligned.apk"
 & "$tools/apksigner.bat" verify "$build/AndroidRemoteGuard.apk"
