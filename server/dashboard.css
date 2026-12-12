@@ -1,0 +1,139 @@
+:root {
+    --ink: #172e34;
+    --muted: #597078;
+    --line: #dce6e6;
+    --accent: #086b61;
+    --tint: #e1f4ed;
+    --gap: clamp(14px, 2vw, 24px);
+    color: var(--ink);
+    background: #f3f6f6;
+    font: 15px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, ol, dd { margin: 0 }
+header { background: white; border-bottom: 1px solid var(--line) }
+header > div, main { width: min(1300px, 94%); margin: auto }
+header > div { padding: 16px 0 }
+main { margin-block: var(--gap) }
+.dashboard { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: var(--gap); align-items: start }
+section {
+    background: white;
+    padding: var(--gap);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 3px 10px #15373604;
+    overflow-wrap: anywhere;
+}
+section + section { margin-top: var(--gap) }
+.row, .actions, nav, .mode, .meta, .legend, .settings form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+.row { justify-content: space-between }
+h1 { font-size: 21px }
+h2 { font-size: 18px }
+h3 { font-size: 16px }
+h1 span, .row > span, .mode span, .meta, p, dt { font-weight: 400; color: var(--muted) }
+h1 span { font-size: 17px }
+.row > span, .mode span, .meta, p, dt, .legend { font-size: 14px }
+a, button, summary { cursor: pointer; color: var(--accent); text-decoration: none }
+button, input, .button {
+    font: inherit;
+    background: white;
+    border: 1px solid #c7d7d8;
+    border-radius: 8px;
+    padding: 7px 15px;
+}
+.primary { background: var(--accent); color: white; border-color: var(--accent) }
+a:hover, summary:hover, #logs button:hover { text-decoration: underline }
+button:hover, .button:hover { background: #ecf6f3; text-decoration: none }
+.primary:hover { background: #00594f }
+button:disabled { cursor: wait; color: var(--muted); background: #f3f6f6 }
+.badge {
+    display: inline-block;
+    color: var(--accent);
+    background: var(--tint);
+    font-size: 13px;
+    font-weight: 500;
+    vertical-align: middle;
+    padding: 3px 10px;
+    border-radius: 24px;
+}
+.row .ok { color: #0d6b49 }
+#state .badge::before, .unread strong::before {
+    content: "";
+    display: inline-block;
+    vertical-align: middle;
+    width: 7px;
+    height: 7px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.row .paused { background: #eef1f3 }
+.row .warning { color: #a6440b; background: #fff1de }
+.mode { margin: 16px 0; align-items: baseline }
+.mode strong { font-size: 24px }
+.notice:empty, nav:empty { display: none }
+dl { display: grid; grid-template-columns: 42% 1fr; margin: 22px 0 }
+dl div + div { border-left: 1px solid var(--line); padding-left: var(--gap) }
+dd { font-size: clamp(19px, 2vw, 24px); line-height: 40px; font-weight: 650 }
+dl div:first-child dd { font-size: 30px }
+small { font-size: 14px; color: #a6440b }
+.chart-title { border-top: 1px solid var(--line); padding-top: 18px }
+svg { display: block; width: 100%; margin: 14px 0; fill: var(--muted) }
+.legend { justify-content: center; gap: 4px 14px }
+#logs { padding: 0 }
+.log-head { padding: 18px var(--gap) }
+#logs button, summary { font-size: 14px; padding: 3px 0; background: none; border: 0 }
+details { position: relative }
+summary, #logs .confirm button { color: #a33d32 }
+.confirm {
+    position: absolute;
+    z-index: 1;
+    top: 100%;
+    right: 0;
+    width: min(270px, 76vw);
+    padding: 16px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 8px 28px #14373824;
+}
+.confirm p { margin: 0 0 8px }
+ol { list-style: none; padding: 0 }
+li { padding: 14px var(--gap); border-top: 1px solid var(--line) }
+li:last-child { border-radius: 0 0 16px 16px }
+.unread { background: #eef9f5 }
+.unread strong { color: var(--accent) }
+.seen strong { font-weight: 550 }
+.meta { margin-top: 4px; gap: 2px 14px; font-size: 13px }
+.empty { text-align: center; color: var(--muted); padding-block: 64px }
+#logs nav { padding: 16px var(--gap); justify-content: center; border-top: 1px solid var(--line) }
+.settings { max-width: 780px }
+.settings label { display: flex; align-items: center; gap: 8px }
+.settings button { margin-left: auto }
+input[type=number] { width: 92px }
+input[type=password] { flex: 1; min-width: 0; width: 100% }
+form[action="/key"] label { flex: 1 1 230px }
+@media (min-width: 901px) and (min-height: 760px) {
+    #state { position: sticky; top: var(--gap) }
+}
+@media (max-width: 900px) {
+    .dashboard { grid-template-columns: minmax(0, 1fr) }
+    .dashboard { max-width: 680px }
+    .log-head { align-items: flex-start; flex-direction: column }
+    .log-head .actions { width: 100%; justify-content: flex-end }
+}
+@media (max-width: 520px) {
+    h1, h2 { font-size: 17px }
+    header nav, .actions { gap: 10px }
+    header .button { padding: 5px 10px }
+    .settings form { align-items: stretch; flex-direction: column }
+    form[action="/key"] label { flex: auto }
+    .settings button { margin-left: 0 }
+    .legend { font-size: 12px }
+}

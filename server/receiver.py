@@ -1,6 +1,7 @@
 import hmac
 import json
 import os
+import shlex
 import sqlite3
 import ssl
 import subprocess
@@ -8,6 +9,7 @@ import sys
 import threading
 import time
 import management
+from settings import ADB, DEVICE, DEVICE_SERIAL, READ_POWER_VIA_ADB
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -39,6 +41,35 @@ def wake_desktop():
     subprocess.Popen(["/usr/bin/open","-gj",str(ROOT.parent/"AndroidRemoteGuardAlerts.app")],
                      stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
+def read_supply():
+    # Read the physical cable and both bypass controls in one authorized shell.
+    # Android's "Not charging" alone also covers a full or thermally paused battery.
+    probe = """cd /sys/class/power_supply || exit 1
+        control=/sys/kernel/debug/pmic-votable/CHG_DISABLE
+        for file in usb/present battery/input_suspend battery/status "$control/force_active" "$control/force_val"; do
+            if read -r value < "$file" 2>/dev/null; then echo "$value"; else echo unknown; fi
+        done"""
+    command = f'[ "$(getprop ro.serialno)" = {shlex.quote(DEVICE_SERIAL)} ] && su -c {shlex.quote(probe)}'
+    try:
+        target = [ADB, "-s", DEVICE, "shell", command]
+        result = subprocess.run(target, capture_output=True, text=True, timeout=3)
+        if result.returncode and ("offline" in result.stderr or "not found" in result.stderr):
+            subprocess.run([ADB, "connect", DEVICE], capture_output=True, check=True, timeout=4)
+            result = subprocess.run(target, capture_output=True, text=True, timeout=3)
+        if result.returncode:
+            return None
+        present, suspended, status, active, value = result.stdout.splitlines()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if suspended == "1" or (present == "0" and status == "Discharging"):
+        return "battery"
+    if (present, suspended, active, value) == ("1", "0", "1", "1") and status == "Not charging":
+        return "bypass"
+    if status == "Charging":
+        return "charging"
+    return None
+
+
 def record_battery(msg, now):
     level = msg["battery"]
     if not 0 <= level <= 100:
@@ -47,7 +78,10 @@ def record_battery(msg, now):
     zone = "battery_low" if level <= low else "battery_high" if level >= high else "normal"
     DB.execute("INSERT OR REPLACE INTO latest VALUES(1,?,?)",(level,msg["powered"]))
     DB.execute("UPDATE battery_settings SET sampled=?, zone=? WHERE id=1",(now,zone))
-    DB.execute("INSERT OR REPLACE INTO battery_history(sampled,level) VALUES(?,?)",(now,level))
+    supply = msg.get("supply") if msg["powered"] else "battery"
+    if supply == "unknown":
+        supply = None
+    DB.execute("INSERT OR REPLACE INTO battery_history(sampled,level,supply) VALUES(?,?,?)",(now,level,supply))
     DB.execute("DELETE FROM battery_history WHERE sampled<?",(now-86400,))
     if zone == previous or zone == "normal":
         return None
@@ -92,6 +126,7 @@ def record(msg):
     if notices:
         wake_desktop()
     management.changed(push=bool(notices))
+    return now
 
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
@@ -127,14 +162,25 @@ class Handler(BaseHTTPRequestHandler):
                     or not isinstance(msg["id"], str) or not 1 <= len(msg["id"]) <= 64
                     or not all(type(msg[k]) is int for k in ("time","battery"))
                     or not all(type(msg[k]) is bool for k in ("powered","armed"))
+                    or ("supply" in msg and msg["supply"] not in ("charging","bypass","battery","unknown"))
                     or ("occurred_ms" in msg and (type(msg["occurred_ms"]) is not int
                         or not 0 < msg["occurred_ms"] < 4102444800000))):
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
             return self.send_error(400)
-        record(msg)
+        sampled = record(msg)
         self.send_response(204)
         self.end_headers()
+        # Keep the heartbeat acknowledgement independent of the return ADB path.
+        if (READ_POWER_VIA_ADB and "supply" not in msg and msg["kind"] in ("heartbeat", "mode_status")
+                and msg["powered"] and 0 <= msg["battery"] <= 100):
+            supply = read_supply()
+            if supply:
+                with LOCK, DB:
+                    DB.execute("""UPDATE battery_history SET supply=?
+                                  WHERE sampled=? AND level=? AND supply IS NULL""",
+                               (supply, sampled, msg["battery"]))
+                management.changed()
 
 def watchdog():
     previous = time.time()
